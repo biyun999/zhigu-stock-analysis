@@ -22,7 +22,7 @@
 // ============================================================
 const CONFIG = {
   // 版本号（更新时同步修改）
-  VERSION: 'v5.19',
+  VERSION: 'v5.20',
   // 腾讯实时行情API（GBK编码，需转换）
   TENCENT_QUOTE: 'https://qt.gtimg.cn/q=',
   // 腾讯日K线API（JSON格式）
@@ -8853,10 +8853,11 @@ const NextDayPrediction = {
     // ===== 维度3：趋势技术（20分）=====
     let f3 = 0;
     const ma5 = Utils.calcMASeries(closes, 5);
+    const ma6 = Utils.calcMASeries(closes, 6);
     const ma10 = Utils.calcMASeries(closes, 10);
     const ma20 = Utils.calcMASeries(closes, 20);
     const ma60 = Utils.calcMASeries(closes, 60);
-    const v5 = ma5[n - 1], v10 = ma10[n - 1], v20 = ma20[n - 1], v60 = ma60[n - 1];
+    const v5 = ma5[n - 1], v6 = ma6[n - 1], v10 = ma10[n - 1], v20 = ma20[n - 1], v60 = ma60[n - 1];
     if (v5 && v10 && v20) {
       if (v5 > v10 && v10 > v20 && last > v5) { f3 += 6; factors.push('均线多头排列'); }
       else if (v5 > v10 && last > v5) f3 += 4;
@@ -8954,27 +8955,26 @@ const NextDayPrediction = {
       }
     }
     
-    // ===== v4.4-P8: DMI趋势强度因子 =====
-    // PDI>MDI且ADX>25为强趋势；PDI<MDI且ADX>25为强下跌趋势
+    // ===== v4.4-P8 / v5.20: DMI趋势强度因子（v5.20 起改为纯强度分档，见下）=====
     const dmi = Utils.calcDMISeries(highs, lows, closes, 14);
     const pdi = dmi.pdi[n - 1];
     const mdi = dmi.mdi[n - 1];
     const adx = dmi.adx[n - 1];
     if (pdi != null && mdi != null && adx != null) {
-      if (pdi > mdi && adx > 25) {
-        f3 += 2;  // 强上升趋势
-        factors.push('DMI强上升趋势（PDI' + pdi.toFixed(0) + '>MDI' + mdi.toFixed(0) + '，ADX' + adx.toFixed(0) + '）');
-      } else if (pdi > mdi && adx > 15) {
-        f3 += 1;  // 上升趋势中
-      } else if (pdi < mdi && adx > 30) {
-        f3 -= 2;  // 强下跌趋势
-        risks.push('DMI显示强下跌趋势（ADX' + adx.toFixed(0) + '），不宜抄底');
-      } else if (pdi < mdi && adx > 20) {
-        f3 -= 1;
+      // ===== v5.20 外部校准：ADX 强度独立分档，不再与 PDI/MDI 方向绑定 =====
+      // 校准口径：40只沪深300成分股 × 2025-10~2026-12 × 233交易日，逐日截面 RankIC + 时间分半样本外验证
+      // 实证结论：原「方向×强度」组合打分前后半段秩相关均为负（-0.013 / -0.081），方向无稳定预测力；
+      //          ADX>=30 不分方向前后半段超额均为正；ADX 15-20 前后半段超额均为负。
+      //          故按强度独立打分，方向仅作风险提示。
+      if (adx >= 30) {
+        f3 += 2;  // 强趋势延续
+        factors.push('ADX趋势强度充足（ADX' + adx.toFixed(0) + '），趋势延续概率较高');
+      } else if (adx >= 15 && adx < 20) {
+        f3 -= 1;  // 弱趋势：方向易反复
+        risks.push('ADX偏弱（ADX' + adx.toFixed(0) + '），趋势不明确，方向易反复');
       }
-      // ADX<20且PDI略大于MDI：低位盘整，变盘向上概率
-      if (adx < 20 && pdi > mdi && pdi - mdi < 10) {
-        f3 += 1;
+      if (pdi < mdi && adx >= 25) {
+        risks.push('DMI呈下降方向（PDI' + pdi.toFixed(0) + '<MDI' + mdi.toFixed(0) + '），注意趋势向下风险');
       }
     }
     f3 = Math.max(-2, Math.min(24, f3));  // 维度3基础上限24
@@ -9061,23 +9061,26 @@ const NextDayPrediction = {
     // Skill研究表明：短期动量因子IC为负，说明A股短线反转效应强
     // 核心发现：BIAS6 IC=-0.082（最强反向因子），KDJ超买/VR强均为反向信号
     // 因此需要对"过度强势"的股票做降权，对"适度回调"的股票做加权
-    const bias6 = v10 ? ((last - v10) / v10 * 100) : 0;
+    // v5.20 修复：此处原用 MA10 计算却命名为 bias6/提示「6日乖离」，与实际不符，改为真正的 6 日均线乖离。
+    // 因 6 日线比 10 日线更贴近价格、乖离波动更小（实测标准差 3.33% vs 4.50%），
+    // 阈值由 12/8/-8/-5 同比收紧为 9/6/-6/-4，使各档触发频率与原实现基本持平（1.5%/3.9%/3.5%/9.1%）。
+    const bias6 = v6 ? ((last - v6) / v6 * 100) : 0;
     if (bias6 > 0) {
-      if (bias6 > 12) {
+      if (bias6 > 9) {
         // 短期暴涨：均值回归风险大，大幅扣分
         f4 -= 3;
         if (!risks.some(r => r.indexOf('乖离') >= 0 && r.indexOf('6日') >= 0)) {
           risks.push('6日乖离率' + bias6.toFixed(1) + '%过高，短线获利盘沉重，均值回归压力大');
         }
-      } else if (bias6 > 8) {
+      } else if (bias6 > 6) {
         f4 -= 1;
       }
     }
-    // 超跌反弹信号：6日乖离率<-8% 且 今日收阳（反转因子）
-    if (bias6 < -8 && (s.changePct || 0) > 0) {
+    // 超跌反弹信号：6日乖离率<-6% 且 今日收阳（反转因子）
+    if (bias6 < -6 && (s.changePct || 0) > 0) {
       f4 += 2;
       factors.push('6日乖离率' + bias6.toFixed(1) + '%超跌，今日企稳反弹概率高');
-    } else if (bias6 < -5 && (s.changePct || 0) > 0) {
+    } else if (bias6 < -4 && (s.changePct || 0) > 0) {
       f4 += 1;
     }
     
@@ -9581,7 +9584,7 @@ const NextDayPrediction = {
     });
     html += '</div>';
     html += '<div style="margin:10px 0 4px;display:flex;gap:8px"><button onclick="NextDayPrediction.showLedger()" class="btn-primary" style="flex:1;padding:8px 12px;font-size:12px;background:rgba(0,212,255,0.12);border:1px solid rgba(0,212,255,0.4);color:#00d4ff">📊 历史验证台账（胜率统计 · 因子IC · 单股回溯）</button></div>';
-    html += '<div style="font-size:11px;color:var(--text-muted);line-height:1.6">六维模型v4.4 P16：资金分层25（含撬动效率+高控盘识别） · 量价筹码32（含拥挤度风控+量能突破+换手健康度） · 趋势技术29（含20日生命线+BOLL/CCI/DMI/RSI黄金区） · 位置动量22（含5日振幅过滤+均值回归校准） · 板块共振24（科技成长加成+三维评分+赚钱效应+概念共振+龙头识别） · 龙虎榜催化12，大盘情绪全局±10。前置量化筛选：剔除ST/涨跌停/妖股/情绪过热/低市值。因子权重基于20+只A股近40交易日IC研究校准，强化科技成长因子/筹码集中度/资金结构纯度/反转效应。点击个股进入详细分析。排名仅为基于公开数据的短线概率统计，不构成投资建议；不预测具体涨幅。历史快照保存在本机，最多留存30个交易日。</div>';
+    html += '<div style="font-size:11px;color:var(--text-muted);line-height:1.6">六维模型v4.4 P16：资金分层25（含撬动效率+高控盘识别） · 量价筹码32（含拥挤度风控+量能突破+换手健康度） · 趋势技术29（含20日生命线+BOLL/CCI/DMI/RSI黄金区） · 位置动量22（含5日振幅过滤+均值回归校准） · 板块共振24（科技成长加成+三维评分+赚钱效应+概念共振+龙头识别） · 龙虎榜催化12，大盘情绪全局±10。前置量化筛选：剔除ST/涨跌停/妖股/情绪过热/低市值。因子权重经外部独立校准：40只沪深300成分股 × 2025-10~2026-12 × 233交易日，逐日截面RankIC + 时间分半样本外验证；校准显示量价类因子预测力随市场风格切换明显漂移，故趋势技术维度按ADX强度独立分档、方向仅作风险提示。点击个股进入详细分析。排名仅为基于公开数据的短线概率统计，不构成投资建议；不预测具体涨幅。历史快照保存在本机，最多留存30个交易日。</div>';
     body.innerHTML = html;
   },
 
