@@ -239,6 +239,27 @@ body {
 .search-result-item:last-child { border-bottom: none; }
 .search-result-item:active { background: var(--bg-card-hover); }
 
+/* v5.21: 搜索下拉左侧改为横排容器——名称过长省略号截断，指数标签与代码不被压缩 */
+.search-result-item .sr-main {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+.search-result-item .sr-main .sr-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.search-result-item .sr-main .sr-code {
+  flex-shrink: 0;
+  margin-left: 6px;
+}
+.search-result-item .sr-main .vs-index-tag {
+  flex-shrink: 0;
+}
+
 .search-result-item .sr-name {
   font-size: 14px;
   font-weight: 500;

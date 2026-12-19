@@ -22,7 +22,7 @@
 // ============================================================
 const CONFIG = {
   // 版本号（更新时同步修改）
-  VERSION: 'v5.20',
+  VERSION: 'v5.21',
   // 腾讯实时行情API（GBK编码，需转换）
   TENCENT_QUOTE: 'https://qt.gtimg.cn/q=',
   // 腾讯日K线API（JSON格式）
@@ -4836,8 +4836,8 @@ const Search = {
 
     container.innerHTML = results.slice(0, 8).map(r => `
       <div class="search-result-item" data-code="${r.fullCode || r.code}" onclick="(${onSelect})('${r.fullCode || r.code}')">
-        <div>
-          <span class="sr-name">${r.name}</span>
+        <div class="sr-main">
+          <span class="sr-name">${r.name}</span>${IndexMember.tagHtml(r.fullCode || r.code, { compact: true, limit: 2 })}
           <span class="sr-code">${r.code}</span>
         </div>
         <span class="sr-market">${r.market || ''}</span>
@@ -18751,17 +18751,19 @@ const IndexMember = {
   isSZ50(code) { return this.getIndexes(code).indexOf('上证50') >= 0; },
   isKC50(code) { return this.getIndexes(code).indexOf('科创50') >= 0; },
 
-  /** 指数标签 HTML 片段，无成分返回 ''；v5.19 支持 opts.compact 紧凑模式 */
+  /** 指数标签 HTML 片段，无成分返回 ''；v5.19 支持 opts.compact 紧凑模式；v5.21 支持 opts.limit 限制标签个数（窄容器用） */
   tagHtml(code, opts) {
     const idx = this.getIndexes(code);
     if (!idx.length) return '';
     const compact = !!(opts && opts.compact === true);
+    const limit = (opts && typeof opts.limit === 'number' && opts.limit > 0) ? opts.limit : 0;
     const baseStyle = compact
       ? 'font-size:9px;padding:0 4px;border-radius:2px;margin-left:3px;line-height:14px;display:inline-block;vertical-align:middle;white-space:nowrap;'
       : 'font-size:10px;padding:1px 5px;border-radius:3px;margin-left:4px;vertical-align:middle;white-space:nowrap;';
+    const shown = limit > 0 ? idx.slice(0, limit) : idx;
     let out = '';
-    for (let i = 0; i < idx.length; i++) {
-      const name = idx[i];
+    for (let i = 0; i < shown.length; i++) {
+      const name = shown[i];
       out += ' <span class="vs-index-tag" style="' + baseStyle
         + (this._STYLE[name] || '') + '" title="' + name + ' 成分股（名单基准 ' + this.DATA_DATE + '）">' + name + '</span>';
     }
