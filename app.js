@@ -8107,17 +8107,19 @@ const NextDayPrediction = {
       return null;
     } catch (e) { return null; }
   },
-  /** v4.4 P27: 返回下一个交易日的日期字符串（周五→下周一，周六/周日→下周一，其他→次日） */
+  /** v4.4 P27 / v5.23: 返回下一个交易日的日期字符串（跳过周末与法定节假日，不再按星期硬算） */
   _nextTradingDayStr(date) {
-    const d = date ? new Date(date) : new Date();
-    const day = d.getDay(); // 0=周日 1=周一 ... 5=周五 6=周六
-    let addDays = 1;
-    if (day === 5) addDays = 3;       // 周五 → 下周一
-    else if (day === 6) addDays = 2;  // 周六 → 下周一
-    else if (day === 0) addDays = 1;  // 周日 → 下周一
-    const next = new Date(d);
-    next.setDate(d.getDate() + addDays);
-    return next.getFullYear() + '-' + String(next.getMonth() + 1).padStart(2, '0') + '-' + String(next.getDate()).padStart(2, '0');
+    let d;
+    if (!date) {
+      d = new Date();
+    } else if (date instanceof Date) {
+      d = new Date(date);
+    } else {
+      const str = String(date);
+      d = new Date(str.indexOf('T') >= 0 || str.indexOf(' ') >= 0 ? str : str + 'T00:00:00');
+    }
+    if (isNaN(d.getTime())) d = new Date();
+    return TradingCalendar.ymd(TradingCalendar.nextTradingDay(d));
   },
   _boardTag(code) {
     if (code.startsWith('hk')) return '港股';
@@ -12377,10 +12379,10 @@ const AutoScan = {
     // v4.4 P27: 显示预测目标日
     const targetDate = NextDayPrediction._nextTradingDayStr();
     const today = NextDayPrediction._todayStr();
-    const isFriday = new Date().getDay() === 5;
+    const isTargetTomorrow = targetDate === TradingCalendar.ymd(new Date(Date.now() + 86400000));
     let msg;
-    if (isFriday) {
-      msg = '📊 收盘啦，正在生成下周一（' + targetDate + '）预测榜单...';
+    if (!isTargetTomorrow) {
+      msg = '📊 收盘啦，正在生成下个交易日（' + targetDate + '）预测榜单...';
     } else if (this._isAfterClose()) {
       msg = '📊 收盘啦，正在生成明日（' + targetDate + '）预测榜单...';
     } else {
@@ -12397,8 +12399,8 @@ const AutoScan = {
     if (!bar) return;
     // v4.4 P27: 显示预测目标日
     const targetDate = NextDayPrediction._nextTradingDayStr();
-    const isFriday = new Date().getDay() === 5;
-    const label = isFriday ? '下周一（' + targetDate + '）' : (this._isAfterClose() ? '明日（' + targetDate + '）' : '今日');
+    const isTargetTomorrow = targetDate === TradingCalendar.ymd(new Date(Date.now() + 86400000));
+    const label = !isTargetTomorrow ? '下个交易日（' + targetDate + '）' : (this._isAfterClose() ? '明日（' + targetDate + '）' : '今日');
     if (noRanking) {
       bar.innerHTML = '⚠️ ' + label + '大盘偏弱，未出具排名';
       bar.className = 'verify-status-bar';
@@ -12416,25 +12418,29 @@ const AutoScan = {
     if (!bar) return;
     const count = this._countTodayStocks();
     const targetDate = NextDayPrediction._nextTradingDayStr();
-    const isFriday = new Date().getDay() === 5;
-    const label = isFriday ? '下周一（' + targetDate + '）' : '明日（' + targetDate + '）';
+    const isTargetTomorrow = targetDate === TradingCalendar.ymd(new Date(Date.now() + 86400000));
+    const label = isTargetTomorrow ? '明日（' + targetDate + '）' : '下个交易日（' + targetDate + '）';
     bar.innerHTML = '💡 已生成' + label + '预测榜单' + (count > 0 ? '，共TOP' + count : '') + ' · 正在更新短线榜...';
     bar.className = 'verify-status-bar success';
     bar.style.display = '';
     bar.style.opacity = '1';
   },
 
-  /** v4.4 P27: 周末休市提示 */
+  /** v4.4 P27 / v5.23: 非交易日休市提示（周末或法定节假日） */
   _showWeekendBanner() {
     const bar = document.getElementById('homeVerifyStatusBar');
     if (!bar) return;
     const now = new Date();
     const day = now.getDay();
+    const nextTd = TradingCalendar.nextTradingDay(now);
+    const nextStr = (nextTd.getMonth() + 1) + '月' + nextTd.getDate() + '日';
     let msg;
-    if (day === 6) {
-      msg = '📅 今日周六休市，次日预测榜单将在周一开盘前自动生成';
+    if (TradingCalendar.isHoliday(now)) {
+      msg = '📅 今日休市（法定节假日），次日预测榜单将在 ' + nextStr + ' 开盘前自动生成';
+    } else if (day === 6) {
+      msg = '📅 今日周六休市，次日预测榜单将在 ' + nextStr + ' 开盘前自动生成';
     } else {
-      msg = '📅 今日周日休市，次日预测榜单将在明日开盘前自动生成';
+      msg = '📅 今日周日休市，次日预测榜单将在 ' + nextStr + ' 开盘前自动生成';
     }
     bar.innerHTML = msg;
     bar.className = 'verify-status-bar';

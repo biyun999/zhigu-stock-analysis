@@ -1,5 +1,9 @@
 // 智股分析 Service Worker - PWA离线缓存 v4.4 P30
-const CACHE_NAME = 'zhigu-v5.23';
+// 注意：CACHE_NAME 每次发布都必须递增（包括只改了 app.js 内容的构建）。
+// 静态资源是 cache-first，若 CACHE_NAME 不变、sw.js 字节也不变，浏览器不会重装 SW，
+// 已安装的 PWA 会继续命中旧 app.js，用户需要多开一次才能拿到新版本。
+// 命名规则：主版本与 CONFIG.VERSION 保持一致，'.N' 为同版本内的构建序号。
+const CACHE_NAME = 'zhigu-v5.23.2';
 const STATIC_ASSETS = [
   './',
   './index.html',
