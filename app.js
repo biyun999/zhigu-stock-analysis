@@ -273,6 +273,15 @@ const TradingCalendar = {
     if (!d || isNaN(d.getTime())) return false;
     const day = d.getDay();
     if (day === 0 || day === 6) return false;
+    const y = d.getFullYear();
+    if (y > this._coveredUntil) {
+      // v5.23: 该年份节假日数据未配置，退回只排周末并提示一次，避免静默失效
+      if (!this._warnedYears[y]) {
+        this._warnedYears[y] = true;
+        console.warn('[TradingCalendar] ' + y + ' 年法定节假日未配置，当前仅按周末判断，请补充 HOLIDAYS');
+      }
+      return true;
+    }
     return !this.HOLIDAYS.has(this.ymd(d));
   },
 
@@ -303,6 +312,19 @@ const TradingCalendar = {
     return Object.keys(years).sort().map(y => y + '年 ' + years[y] + ' 天').join(' · ') || '无';
   }
 };
+
+// v5.23: 节假日数据覆盖的最后一年（由 HOLIDAYS 自动推导，补充下一年数据后自动扩展）。
+// 未覆盖年份 isTradingDay 会退回"只排周末"并打一次 console 警告，避免静默失效。
+// 每年 11 月国务院发布次年安排后，把新一年的放假日补进 HOLIDAYS 即可，这里不用改。
+TradingCalendar._coveredUntil = (function () {
+  let max = 0;
+  TradingCalendar.HOLIDAYS.forEach(function (str) {
+    const y = parseInt(str.slice(0, 4), 10);
+    if (y > max) max = y;
+  });
+  return max;
+})();
+TradingCalendar._warnedYears = {};
 
 // ============================================================
 // 2. STOCK_MAP - 股票名称映射表（含主流ST股票）
@@ -20600,6 +20622,39 @@ const SelfCheck = {
         }
       }
       return { status: 'pass', note: '沪深300 300 · 上证50 50 · 科创50 50 · 基准 ' + IndexMember.DATA_DATE };
+    }, 5000);
+
+    // 16. v5.23: 交易日历覆盖与推算自洽
+    await this._runOne(15, '交易日历', async () => {
+      const covered = TradingCalendar._coveredUntil || 0;
+      const thisYear = new Date().getFullYear();
+      const days = TradingCalendar.HOLIDAYS.size;
+      if (days === 0) return { status: 'fail', note: 'HOLIDAYS 为空' };
+      // 动态抽样：取最近一个未来的放假日，校验它本身休市、前后推算出的交易日确实可交易
+      const todayStr = TradingCalendar.ymd(new Date());
+      const sorted = Array.from(TradingCalendar.HOLIDAYS).sort();
+      let probe = null;
+      for (let i = 0; i < sorted.length; i++) { if (sorted[i] >= todayStr) { probe = sorted[i]; break; } }
+      if (!probe) probe = sorted[sorted.length - 1];
+      const hd = new Date(probe + 'T12:00:00');
+      if (TradingCalendar.isTradingDay(hd)) {
+        return { status: 'fail', note: probe + ' 已配为放假日，但被判成交易日' };
+      }
+      const prevTd = TradingCalendar.ymd(TradingCalendar.prevTradingDay(hd));
+      if (!TradingCalendar.isTradingDay(new Date(prevTd + 'T12:00:00'))) {
+        return { status: 'fail', note: 'prevTradingDay(' + probe + ')=' + prevTd + ' 仍非交易日' };
+      }
+      const nextTd = TradingCalendar.ymd(TradingCalendar.nextTradingDay(hd));
+      if (!TradingCalendar.isTradingDay(new Date(nextTd + 'T12:00:00'))) {
+        return { status: 'fail', note: 'nextTradingDay(' + probe + ')=' + nextTd + ' 仍非交易日' };
+      }
+      if (thisYear > covered) {
+        return { status: 'warn', note: '仅覆盖至' + covered + '年(' + days + '天)，' + thisYear + '年已退回只排周末，请补充HOLIDAYS' };
+      }
+      if (covered - thisYear < 1) {
+        return { status: 'warn', note: '覆盖至' + covered + '年(' + days + '天)，仅够今年，请尽快补充次年安排' };
+      }
+      return { status: 'pass', note: '覆盖至' + covered + '年 · ' + days + '个放假日 · 抽样 ' + probe + ' 前后推算自洽' };
     }, 5000);
 
     if (this._btnStart) {
