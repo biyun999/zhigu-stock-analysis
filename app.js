@@ -9673,10 +9673,10 @@ const NextDayPrediction = {
     const snaps = this._loadSnapshots();
     if (snaps.length === 0) return; // 保留HTML中的默认提示
     // v4.4 P28: 跳过周末快照，展示最近的交易日预测
-    const nonWeekend = (typeof AutoVerify !== 'undefined' && AutoVerify._filterWeekendSnaps)
-      ? AutoVerify._filterWeekendSnaps(snaps) : snaps;
-    if (nonWeekend.length === 0) return;
-    this._renderList(nonWeekend[0]);
+    const nonTradingFiltered = (typeof AutoVerify !== 'undefined' && AutoVerify._filterNonTradingSnaps)
+      ? AutoVerify._filterNonTradingSnaps(snaps) : snaps;
+    if (nonTradingFiltered.length === 0) return;
+    this._renderList(nonTradingFiltered[0]);
   },
 
   // ---------- v4.4 P15: 首页板块热度榜 ----------
@@ -9995,8 +9995,8 @@ const NextDayPrediction = {
   showLedger() {
     const snaps = this._loadSnapshots();
     // v4.4 P28: 过滤掉周末快照（仅显示过滤，不删除数据）
-    const filtered = (typeof AutoVerify !== 'undefined' && AutoVerify._filterWeekendSnaps)
-      ? AutoVerify._filterWeekendSnaps(snaps) : snaps;
+    const filtered = (typeof AutoVerify !== 'undefined' && AutoVerify._filterNonTradingSnaps)
+      ? AutoVerify._filterNonTradingSnaps(snaps) : snaps;
     if (filtered.length === 0) {
       Utils.toast ? Utils.toast('暂无历史排名，请先生成') : null;
       return;
@@ -10027,8 +10027,8 @@ const NextDayPrediction = {
     this._ledgerTab = tab;
     const snaps = this._loadSnapshots();
     // v4.4 P28: 过滤周末快照
-    const filtered = (typeof AutoVerify !== 'undefined' && AutoVerify._filterWeekendSnaps)
-      ? AutoVerify._filterWeekendSnaps(snaps) : snaps;
+    const filtered = (typeof AutoVerify !== 'undefined' && AutoVerify._filterNonTradingSnaps)
+      ? AutoVerify._filterNonTradingSnaps(snaps) : snaps;
     const overlay = document.getElementById('nd-ledger-overlay');
     if (overlay) overlay.innerHTML = this._renderLedger(filtered);
   },
@@ -10613,8 +10613,8 @@ const NextDayPrediction = {
     this._backtrackCode = code;
     const snaps = this._loadSnapshots();
     // v4.4 P28: 过滤周末快照
-    const filtered = (typeof AutoVerify !== 'undefined' && AutoVerify._filterWeekendSnaps)
-      ? AutoVerify._filterWeekendSnaps(snaps) : snaps;
+    const filtered = (typeof AutoVerify !== 'undefined' && AutoVerify._filterNonTradingSnaps)
+      ? AutoVerify._filterNonTradingSnaps(snaps) : snaps;
     const overlay = document.getElementById('nd-ledger-overlay');
     if (overlay) overlay.innerHTML = this._renderLedger(filtered);
   },
@@ -10781,8 +10781,8 @@ const NextDayPrediction = {
   _showSnapshotFromLedger(idx) {
     const snaps = this._loadSnapshots();
     // v4.4 P28: 过滤周末快照（与台账列表保持一致）
-    const filtered = (typeof AutoVerify !== 'undefined' && AutoVerify._filterWeekendSnaps)
-      ? AutoVerify._filterWeekendSnaps(snaps) : snaps;
+    const filtered = (typeof AutoVerify !== 'undefined' && AutoVerify._filterNonTradingSnaps)
+      ? AutoVerify._filterNonTradingSnaps(snaps) : snaps;
     const snap = filtered[idx];
     if (!snap) return;
     this.closeLedger();
@@ -10970,8 +10970,8 @@ const ShortTermLedger = {
   showLedger() {
     const snaps = this._loadSnapshots();
     // v4.4 P28: 过滤掉周末快照（仅显示过滤，不删除数据）
-    const filtered = (typeof AutoVerify !== 'undefined' && AutoVerify._filterWeekendSnaps)
-      ? AutoVerify._filterWeekendSnaps(snaps) : snaps;
+    const filtered = (typeof AutoVerify !== 'undefined' && AutoVerify._filterNonTradingSnaps)
+      ? AutoVerify._filterNonTradingSnaps(snaps) : snaps;
     if (filtered.length === 0) {
       Utils.toast ? Utils.toast('暂无历史快照，请先加载短线榜') : null;
       return;
@@ -10999,8 +10999,8 @@ const ShortTermLedger = {
     this._ledgerTab = tab;
     const snaps = this._loadSnapshots();
     // v4.4 P28: 过滤周末快照
-    const filtered = (typeof AutoVerify !== 'undefined' && AutoVerify._filterWeekendSnaps)
-      ? AutoVerify._filterWeekendSnaps(snaps) : snaps;
+    const filtered = (typeof AutoVerify !== 'undefined' && AutoVerify._filterNonTradingSnaps)
+      ? AutoVerify._filterNonTradingSnaps(snaps) : snaps;
     const overlay = document.getElementById('st-ledger-overlay');
     if (overlay) overlay.innerHTML = this._renderLedger(filtered);
   },
@@ -11334,8 +11334,8 @@ const ShortTermLedger = {
     this._backtrackCode = code;
     const snaps = this._loadSnapshots();
     // v4.4 P28: 过滤周末快照
-    const filtered = (typeof AutoVerify !== 'undefined' && AutoVerify._filterWeekendSnaps)
-      ? AutoVerify._filterWeekendSnaps(snaps) : snaps;
+    const filtered = (typeof AutoVerify !== 'undefined' && AutoVerify._filterNonTradingSnaps)
+      ? AutoVerify._filterNonTradingSnaps(snaps) : snaps;
     const overlay = document.getElementById('st-ledger-overlay');
     if (overlay) overlay.innerHTML = this._renderLedger(filtered);
   },
@@ -11476,8 +11476,8 @@ const ShortTermLedger = {
     this._expandedIdx = (this._expandedIdx === idx) ? null : idx;
     const snaps = this._loadSnapshots();
     // v4.4 P28: 过滤周末快照
-    const filtered = (typeof AutoVerify !== 'undefined' && AutoVerify._filterWeekendSnaps)
-      ? AutoVerify._filterWeekendSnaps(snaps) : snaps;
+    const filtered = (typeof AutoVerify !== 'undefined' && AutoVerify._filterNonTradingSnaps)
+      ? AutoVerify._filterNonTradingSnaps(snaps) : snaps;
     const overlay = document.getElementById('st-ledger-overlay');
     if (overlay) overlay.innerHTML = this._renderLedger(filtered);
   },
@@ -11507,8 +11507,8 @@ const AutoVerify = {
     return false;
   },
 
-  /** v4.4 P28: 判断日期字符串是否为非交易日（周末或法定节假日；v5.23 起含节假日） */
-  _isWeekendDate(dateStr) {
+  /** v4.4 P28 / v5.23: 判断日期字符串是否为非交易日（周末或法定节假日） */
+  _isNonTradingDate(dateStr) {
     try {
       const d = new Date(dateStr + 'T00:00:00');
       if (isNaN(d.getTime())) return false;
@@ -11516,9 +11516,9 @@ const AutoVerify = {
     } catch (e) { return false; }
   },
 
-  /** v4.4 P28: 过滤掉周末的快照（仅用于显示和统计，不删除数据） */
-  _filterWeekendSnaps(snaps) {
-    return snaps.filter(s => !this._isWeekendDate(s.date));
+  /** v4.4 P28 / v5.23: 过滤掉非交易日的快照（仅用于显示和统计，不删除数据） */
+  _filterNonTradingSnaps(snaps) {
+    return snaps.filter(s => !this._isNonTradingDate(s.date));
   },
 
   /** v4.4 P41: 是否应当执行收盘核实（仅交易日15:00-23:00） */
@@ -11662,14 +11662,14 @@ const AutoVerify = {
     // v5.16: 短线榜补算只能用「上一交易日收盘数据」——仅允许 9:30 前或非交易日执行；
     //        9:30 之后（盘中/收盘后）实时行情已不是上一交易日收盘数据，补算会伪造历史快照
     const _bfMins = now.getHours() * 60 + now.getMinutes();
-    const _bfWeekend = !TradingCalendar.isTradingDay(now);  // v5.23: 非交易日（含节假日）
-    const _bfStAllowed = _bfWeekend || (_bfMins < 9 * 60 + 30);
+    const _bfNonTrading = !TradingCalendar.isTradingDay(now);  // v5.23: 非交易日（含节假日）
+    const _bfStAllowed = _bfNonTrading || (_bfMins < 9 * 60 + 30);
     if (!_bfStAllowed) {
       console.log('[AutoVerify] v5.16: 当前 ' + String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0') + ' 不在「9:30 前/非交易日」窗口，实时行情≠上一交易日收盘数据，跳过短线榜补算');
     }
     // v5.17: 次日榜补算同理——NextDayPrediction.scan 内部取数走的是实时行情接口，
     //        baseDate 只被当作日期标签；盘中/收盘后补算会用当前时刻行情伪造历史快照
-    const _bfNdAllowed = _bfWeekend || (_bfMins < 9 * 60 + 30);
+    const _bfNdAllowed = _bfNonTrading || (_bfMins < 9 * 60 + 30);
     if (!_bfNdAllowed) {
       console.log('[AutoVerify] v5.17: 当前 ' + String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0') + ' 不在「9:30 前/非交易日」窗口，实时行情≠上一交易日收盘数据，跳过次日榜补算');
     }
@@ -11995,7 +11995,7 @@ const AutoVerify = {
     // v5.1: 统一用"预测基准日"做去重和排序，修复两榜日期口径错位一天的问题
     const _getBase = (s) => s.baseDate || s.date || '';
     const all = [...ndSnaps, ...stSnaps].map(s => ({ ...s, _baseDate: _getBase(s) }))
-      .filter(s => !this._isWeekendDate(s._baseDate));
+      .filter(s => !this._isNonTradingDate(s._baseDate));
     const verified = all.filter(s => s.verified === true);
 
     // 累计
@@ -12331,7 +12331,7 @@ const AutoScan = {
     // v4.4 P27: 周末不生成次日预测榜单
     if (!this._isTradingDay()) {
       console.log('[AutoScan] 非交易日（周末），跳过次日预测扫描');
-      this._showWeekendBanner();
+      this._showClosedBanner();
       return;
     }
 
@@ -12427,7 +12427,7 @@ const AutoScan = {
   },
 
   /** v4.4 P27 / v5.23: 非交易日休市提示（周末或法定节假日） */
-  _showWeekendBanner() {
+  _showClosedBanner() {
     const bar = document.getElementById('homeVerifyStatusBar');
     if (!bar) return;
     const now = new Date();
@@ -12533,8 +12533,8 @@ const HomeLedger = {
     const stSnaps = (typeof ShortTermLedger !== 'undefined' ? ShortTermLedger._loadSnapshots() : [])
       .map(s => ({ ...s, _type: 'shortterm' }));
     // v4.4 P28: 过滤掉周末的快照（不删除数据，仅显示时过滤）
-    const ndFiltered = ndSnaps.filter(s => !AutoVerify._isWeekendDate(s.date));
-    const stFiltered = stSnaps.filter(s => !AutoVerify._isWeekendDate(s.date));
+    const ndFiltered = ndSnaps.filter(s => !AutoVerify._isNonTradingDate(s.date));
+    const stFiltered = stSnaps.filter(s => !AutoVerify._isNonTradingDate(s.date));
 
     if (ndFiltered.length === 0 && stFiltered.length === 0) {
       container.innerHTML = '<div class="empty-tip">暂无历史台账数据<br><span style="font-size:11px;color:var(--text-muted)">短线榜加载后自动生成快照，次日上涨概率需手动扫描生成</span></div>';
@@ -14123,7 +14123,7 @@ const App = {
   _getShortTermBoardMeta() {
     const now = new Date();
     const mins = now.getHours() * 60 + now.getMinutes();
-    const isWeekend = now.getDay() === 0 || now.getDay() === 6;
+    const isNonTradingDay = !TradingCalendar.isTradingDay(now);  // v5.23: 非交易日（含法定节假日）
     let today = '';
     try { today = ShortTermLedger._todayStr(); } catch (e) { today = now.toISOString().slice(0, 10); }
     let snaps = [];
@@ -14140,11 +14140,11 @@ const App = {
     }
     // 3) 渲染时是盘中实时榜（若此后台账已定稿，标 stale 提示刷新对齐）
     if (rendered && rendered.date) {
-      const _finalized = !!(todaySnap && todaySnap.afterClose === true && !isWeekend && mins >= 15 * 60);
+      const _finalized = !!(todaySnap && todaySnap.afterClose === true && !isNonTradingDay && mins >= 15 * 60);
       return { date: rendered.date, kind: 'intraday', rev: (todaySnap && todaySnap.rev) || 0, stale: _finalized };
     }
     // 4) 无渲染信息 → 按当前时段推断
-    if (!isWeekend && mins >= 15 * 60 && todaySnap && todaySnap.afterClose === true) {
+    if (!isNonTradingDay && mins >= 15 * 60 && todaySnap && todaySnap.afterClose === true) {
       return { date: today, kind: 'finalized', rev: todaySnap.rev || 1, stale: false };
     }
     return { date: today, kind: 'intraday', rev: 0, stale: false };
@@ -14167,7 +14167,7 @@ const App = {
   _persistShortTermSnapshot(top10, sectors, fallbackMode, opts) {
     const now = new Date();
     const mins = now.getHours() * 60 + now.getMinutes();
-    const isWeekend = now.getDay() === 0 || now.getDay() === 6;
+    const isNonTradingDay = !TradingCalendar.isTradingDay(now);  // v5.23: 非交易日（含法定节假日）
     let todayStr = '';
     try { todayStr = ShortTermLedger._todayStr(); } catch (e) { todayStr = now.toISOString().slice(0, 10); }
     const optionsBase = opts && opts.baseDate;
@@ -14181,7 +14181,7 @@ const App = {
       return { date: base, kind: 'backfilled', rev: 1, stale: false };
     }
     // 场景2：非交易日不产生快照（避免污染台账）
-    if (isWeekend) {
+    if (isNonTradingDay) {
       console.log('[短线快照] v5.16: 非交易日不保存预测快照');
       return { date: todayStr, kind: 'intraday', rev: 0, stale: false };
     }
