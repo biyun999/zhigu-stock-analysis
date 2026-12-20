@@ -22,7 +22,7 @@
 // ============================================================
 const CONFIG = {
   // 版本号（更新时同步修改）
-  VERSION: 'v5.22',
+  VERSION: 'v5.23',
   // 腾讯实时行情API（GBK编码，需转换）
   TENCENT_QUOTE: 'https://qt.gtimg.cn/q=',
   // 腾讯日K线API（JSON格式）
@@ -225,6 +225,82 @@ const CONFIG = {
     '消费': 0.3, '金融': 0.2, '能源': 0.6,
     '周期': 0.5, '制造': 0.7, '服务': 0.2,
     '农业': 0.2, '地产': 0.1, '基建': 0.3
+  }
+};
+
+// ============================================================
+// 1.1 TradingCalendar - 交易日历（周末 + 法定节假日）
+// v5.23: 原来各处只判断"非周末"，法定节假日会被误当成交易日，
+//        导致休市日仍触发自动扫描/收盘核实，生成空数据或伪造快照。
+// 数据来源：国务院办公厅关于2027年部分节假日安排的通知（国办发明电〔2026〕10号）。
+// 说明：A股在调休补班日（落在周六/周日）同样休市，故只需排除周末与法定放假日。
+// 每年 11 月国务院发布次年安排后，在此补充下一年的 HOLIDAYS。
+// ============================================================
+const TradingCalendar = {
+  // 仅列出落在工作日（周一至周五）的放假日期；与周末重合的日期由周末规则覆盖
+  HOLIDAYS: new Set([
+    // 2027 元旦 1/1(周五)-1/3(周日)
+    '2027-01-01',
+    // 2027 春节 2/5(周五)-2/13(周六)，1/31、2/14 补班（均为周日，股市照常休市）
+    '2027-02-05', '2027-02-08', '2027-02-09', '2027-02-10', '2027-02-11', '2027-02-12',
+    // 2027 清明 4/3(周六)-4/5(周一)
+    '2027-04-05',
+    // 2027 劳动节 5/1(周六)-5/5(周三)，5/8 补班（周六，休市）
+    '2027-05-03', '2027-05-04', '2027-05-05',
+    // 2027 端午 6/9(周三)
+    '2027-06-09',
+    // 2027 中秋 9/15(周三)
+    '2027-09-15',
+    // 2027 国庆 10/1(周五)-10/7(周四)，9/26、10/9 补班（周末，休市）
+    '2027-10-01', '2027-10-04', '2027-10-05', '2027-10-06', '2027-10-07'
+  ]),
+
+  /** 转 YYYY-MM-DD（用本地时区，避免 toISOString 的 UTC 偏移） */
+  ymd(date) {
+    const d = (date instanceof Date) ? date : new Date(date);
+    if (!d || isNaN(d.getTime())) return '';
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  },
+
+  isHoliday(date) {
+    const str = this.ymd(date);
+    return !!str && this.HOLIDAYS.has(str);
+  },
+
+  /** 交易日 = 非周末且非法定节假日 */
+  isTradingDay(date = new Date()) {
+    const d = (date instanceof Date) ? date : new Date(date);
+    if (!d || isNaN(d.getTime())) return false;
+    const day = d.getDay();
+    if (day === 0 || day === 6) return false;
+    return !this.HOLIDAYS.has(this.ymd(d));
+  },
+
+  /** 往前找最近一个交易日（不含当天） */
+  prevTradingDay(date = new Date()) {
+    const d = new Date(date);
+    for (let i = 0; i < 30; i++) {
+      d.setDate(d.getDate() - 1);
+      if (this.isTradingDay(d)) break;
+    }
+    return d;
+  },
+
+  /** 往后找最近一个交易日（不含当天） */
+  nextTradingDay(date = new Date()) {
+    const d = new Date(date);
+    for (let i = 0; i < 30; i++) {
+      d.setDate(d.getDate() + 1);
+      if (this.isTradingDay(d)) break;
+    }
+    return d;
+  },
+
+  /** 覆盖情况摘要（自检/调试用） */
+  info() {
+    const years = {};
+    this.HOLIDAYS.forEach(str => { const y = str.slice(0, 4); years[y] = (years[y] || 0) + 1; });
+    return Object.keys(years).sort().map(y => y + '年 ' + years[y] + ' 天').join(' · ') || '无';
   }
 };
 
@@ -11414,10 +11490,9 @@ const AutoVerify = {
   _persistKey: 'zhigu_autoverify_last',
   _schedulerInterval: null,  // v4.4 P34: 15:00调度器定时器ID
 
-  /** 判断当前是否为交易日（简化：非周末） */
+  /** 判断当前是否为交易日（v5.23: 周末 + 法定节假日） */
   _isTradingDay(date = new Date()) {
-    const day = date.getDay();
-    return day !== 0 && day !== 6;
+    return TradingCalendar.isTradingDay(date);
   },
 
   /** 判断当前是否在交易时段（9:30-11:30, 13:00-15:00） */
@@ -11430,12 +11505,12 @@ const AutoVerify = {
     return false;
   },
 
-  /** v4.4 P28: 判断日期字符串是否为周末（周六或周日） */
+  /** v4.4 P28: 判断日期字符串是否为非交易日（周末或法定节假日；v5.23 起含节假日） */
   _isWeekendDate(dateStr) {
     try {
       const d = new Date(dateStr + 'T00:00:00');
-      const day = d.getDay();
-      return day === 0 || day === 6;
+      if (isNaN(d.getTime())) return false;
+      return !TradingCalendar.isTradingDay(d);
     } catch (e) { return false; }
   },
 
@@ -11573,14 +11648,9 @@ const AutoVerify = {
     return;
   },
 
-  /** v5.5: 返回严格早于 now 当天日期的最近一个交易日（跳过周末） */
+  /** v5.5: 返回严格早于 now 当天日期的最近一个交易日（v5.23: 跳过周末与法定节假日） */
   _lastTradingDateStr(now) {
-    const d = new Date(now);
-    d.setDate(d.getDate() - 1);
-    while (d.getDay() === 0 || d.getDay() === 6) {
-      d.setDate(d.getDate() - 1);
-    }
-    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    return TradingCalendar.ymd(TradingCalendar.prevTradingDay(now));
   },
 
   /** v5.5: 补漏——检查上一交易日基准的次日榜/短线榜预测是否缺失，缺失则补生成 */
@@ -11590,7 +11660,7 @@ const AutoVerify = {
     // v5.16: 短线榜补算只能用「上一交易日收盘数据」——仅允许 9:30 前或非交易日执行；
     //        9:30 之后（盘中/收盘后）实时行情已不是上一交易日收盘数据，补算会伪造历史快照
     const _bfMins = now.getHours() * 60 + now.getMinutes();
-    const _bfWeekend = now.getDay() === 0 || now.getDay() === 6;
+    const _bfWeekend = !TradingCalendar.isTradingDay(now);  // v5.23: 非交易日（含节假日）
     const _bfStAllowed = _bfWeekend || (_bfMins < 9 * 60 + 30);
     if (!_bfStAllowed) {
       console.log('[AutoVerify] v5.16: 当前 ' + String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0') + ' 不在「9:30 前/非交易日」窗口，实时行情≠上一交易日收盘数据，跳过短线榜补算');
@@ -11797,17 +11867,11 @@ const AutoVerify = {
       // v5.5: 非交易日——补漏+核实状态
       var backfillDone = false;
       try {
-        var tmpD = new Date(now);
-        tmpD.setDate(tmpD.getDate() - 1);
-        while (tmpD.getDay() === 0 || tmpD.getDay() === 6) tmpD.setDate(tmpD.getDate() - 1);
-        var tmpBase = tmpD.getFullYear() + '-' + String(tmpD.getMonth() + 1).padStart(2, '0') + '-' + String(tmpD.getDate()).padStart(2, '0');
+        var tmpD = TradingCalendar.prevTradingDay(now);  // v5.23: 跳过周末与节假日
+        var tmpBase = TradingCalendar.ymd(tmpD);
         backfillDone = localStorage.getItem('zhigu_backfill_done_' + tmpBase) === '1';
       } catch(e) {}
-      const nextTd = new Date(now);
-      let daysToAdd = (6 - now.getDay()) % 7 || 2;
-      if (now.getDay() === 0) daysToAdd = 1;
-      else if (now.getDay() === 6) daysToAdd = 2;
-      nextTd.setDate(nextTd.getDate() + daysToAdd);
+      const nextTd = TradingCalendar.nextTradingDay(now);  // v5.23: 跳过周末与节假日
       const nextStr = (nextTd.getMonth() + 1) + '月' + nextTd.getDate() + '日';
       if (backfillDone) {
         return '📅 休市中·已补齐最近交易日预测，下个交易日 ' + nextStr + ' 15:00后自动更新';
@@ -12217,8 +12281,7 @@ const AutoScan = {
 
   /** 判断是否为交易日（与 AutoVerify 一致：非周末） */
   _isTradingDay(date = new Date()) {
-    const day = date.getDay();
-    return day !== 0 && day !== 6;
+    return TradingCalendar.isTradingDay(date);  // v5.23: 周末 + 法定节假日
   },
 
   /** v4.4 P26b: 判断当前是否已收盘（>=15:00） */
@@ -13354,10 +13417,9 @@ const App = {
     return 0; // 夜间不刷新
   },
 
-  /** 简易交易日判断（兜底） */
+  /** 简易交易日判断（兜底；v5.23: 周末 + 法定节假日） */
   _isTradingDaySimple(date) {
-    const day = date.getDay();
-    return day !== 0 && day !== 6;
+    return TradingCalendar.isTradingDay(date);
   },
 
   /** 执行自动刷新（静默，不弹toast） */
