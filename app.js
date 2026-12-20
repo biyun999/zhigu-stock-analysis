@@ -18793,6 +18793,14 @@ const IndexMember = {
   }
 };
 
+// v5.22: 名单基准日期由 DATA_DATE 单一来源驱动，避免 index.html 文案与数据不同步
+(function () {
+  try {
+    var el = document.getElementById('imDataDate');
+    if (el) el.textContent = IndexMember.DATA_DATE;
+  } catch (e) {}
+})();
+
 // ===== 2. ValueScreener - 价值投资扫描引擎 =====
 const ValueScreener = {
   STORAGE_KEY: 'zhigu_value_screener',
